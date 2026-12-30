@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1c36">
+  <title>おやすみひつじ</title>
+  <link rel="icon" href="./assets/mark.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2.8v6h2.7l5.5 5zM15 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M11 4 5.5 9H2.8v6h2.7l5.5 5zM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2.4 1.3 2.6-.7 2 3.5-1.9 1.9v2.8l1.9 1.9-2 3.5-2.6-.7-2.4 1.3L14 22h-4l-.6-2.6L7 18.1l-2.6.7-2-3.5 1.9-1.9v-2.8L2.4 8.7l2-3.5 2.6.7 2.4-1.3Z"/><circle cx="12" cy="12" r="3.3"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m11-5v5h5m0 6h-5v5M9 20v-5H4"/></symbol>
+    <symbol id="hide" viewBox="0 0 24 24"><path d="m3 3 18 18M9.5 5.6Q17 4 22 12q-.8 1.7-3.2 3.7M6 7Q3 9.5 2 12q6 10 15 5M10 10a3 3 0 0 0 4 4"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4.8Q6 2 8.5 3.5l12 7q2.4 1.5 0 3l-12 7Q6 22 6 19z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4.4"/></symbol>
+    <symbol id="undo" viewBox="0 0 24 24"><path d="M3.5 10A8.5 8.5 0 1 1 5 17m-1.5-7V4m0 6h6"/></symbol>
+    <symbol id="auto" viewBox="0 0 24 24"><path d="M3 11a6 6 0 0 1 6-6h10l-3-3m3 3-3 3m5 5a6 6 0 0 1-6 6H5l3 3m-3-3 3-3"/></symbol>
+    <symbol id="hand" viewBox="0 0 24 24"><path d="M8 13V4a1.6 1.6 0 0 1 3.2 0v6q1.5-3 3.2 0 2-1.5 3.3 1 3 0 3 3 0 7-5 8H12q-3 0-5-3l-4-6q-1-3 2-2l3 3"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+  </svg>
+
+  <main>
+    <button id="field" aria-label="牧場にひつじを呼ぶ">
+      <canvas aria-hidden="true"></canvas>
+    </button>
+    <header class="tools">
+      <h1><img src="./assets/mark.svg" alt="">おやすみひつじ</h1>
+      <button class="round" id="settings" aria-label="設定"><svg><use href="#gear"/></svg></button>
+    </header>
+
+    <section id="score" aria-label="柵を越えたひつじ">
+      <div class="caption"><i></i>ひつじが<i></i></div>
+      <div class="amount"><output id="total">0</output><span>匹</span></div>
+    </section>
+
+    <footer class="tools">
+      <div id="modes" role="group" aria-label="モード切り替え">
+        <button id="autoMode" data-mode="auto"><svg><use href="#auto"/></svg>自動</button>
+        <button id="handMode" data-mode="hand"><svg><use href="#hand"/></svg>手動</button>
+      </div>
+      <div id="hint"></div>
+    </footer>
+    <div id="notice" role="status" hidden></div>
+  </main>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="panel-head"><h2 id="panel-title"></h2><button id="close" aria-label="閉じる"><svg><use href="#cross"/></svg></button></div>
+    <section id="preferences">
+      <div class="controls">
+        <button id="start"><svg><use href="#play"/></svg><span>はじめる</span></button>
+        <button id="reset"><svg><use href="#undo"/></svg>リセット</button>
+      </div>
+      <label for="interval">ひつじの登場間隔 <output id="seconds"></output></label>
+      <input type="range" min="3" max="30" id="interval">
+      <label>スリープタイマー<select id="minutes"><option value="0">無制限</option><option value="15">15分</option><option value="30">30分</option><option value="60">60分</option></select></label>
+      <label>動きを減らす<input type="checkbox" id="reduce" role="switch"></label>
+      <button id="open-sound"><svg><use href="#volume"/></svg>サウンド設定<svg><use href="#down"/></svg></button>
+      <div class="controls">
+        <button id="watch"><svg><use href="#hide"/></svg>鑑賞モード</button>
+        <button id="full"><svg><use href="#expand"/></svg><span>全画面</span></button>
+      </div>
+    </section>
+    <section id="mixer"><button id="back">〈　設定に戻る</button></section>
+  </dialog>
+</body>
+</html>
