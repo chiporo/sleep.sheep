@@ -12,6 +12,8 @@ export function scene(flock, canvas, idle, reduced) {
   const ctx = canvas.getContext('2d')
   let width, height, size, ground, rails, cols, rows, panel
   const soft = []
+  const pad = 64
+  const blend = document.createElement('canvas').getContext('2d')
 
   function resize() {
     width = canvas.clientWidth
@@ -30,18 +32,56 @@ export function scene(flock, canvas, idle, reduced) {
     draw()
   }
 
-  // Pre-render soft focus once, not on every animation frame.
-  function prepare() {
-    for (const blur of [1.2,2.6,4.4]) {
-      const sprite = document.createElement('canvas')
-      const pen = sprite.getContext('2d')
-      sprite.width = 'filter' in pen ? 360 : Math.round(160 / blur)
-      sprite.height = Math.round(sprite.width * .807)
-      pen.filter = 'blur(' + blur + 'px)'
-      pen.drawImage(wool,0,0,sprite.width,sprite.height)
-      soft.push(sprite)
+  // A separable binomial blur keeps the full-resolution alpha edges, including
+  // on browsers without Canvas filters. Each pass adds step² to the variance.
+  function soften(source, dest, dx, dy) {
+    dest.clearRect(0,0,source.width,source.height)
+    dest.globalCompositeOperation = 'lighter'
+    const weights = [1,4,6,4,1]
+    for (let i=-2; i<=2; i++) {
+      dest.globalAlpha = weights[i+2] / 16
+      dest.drawImage(source,dx*i,dy*i)
     }
+  }
+
+  function prepare() {
+    if (soft.length) return
+    const layer = () => {
+      const c = document.createElement('canvas')
+      c.width = wool.width + pad*2
+      c.height = wool.height + pad*2
+      return c.getContext('2d')
+    }
+    const scratch = layer()
+    let source = layer()
+    source.drawImage(wool,pad,pad)
+    soft.push({ radius:0, image:source.canvas })
+    let variance = 0
+    for (const step of [1,2,3,5,8,12,18]) {
+      soften(source.canvas,scratch,step,0)
+      source = layer()
+      soften(scratch.canvas,source,0,step)
+      variance += step*step
+      soft.push({ radius:Math.sqrt(variance), image:source.canvas })
+    }
+    blend.canvas.width = source.canvas.width
+    blend.canvas.height = source.canvas.height
     draw()
+  }
+
+  function defocused(radius) {
+    let i = 1
+    while (i < soft.length-1 && radius > soft[i].radius) i++
+    const a = soft[i-1], b = soft[i]
+    const f = clamp((radius-a.radius)/(b.radius-a.radius))
+    // Interpolate premultiplied colors offscreen so the wool stays opaque.
+    blend.globalCompositeOperation = 'copy'
+    blend.globalAlpha = 1-f
+    blend.drawImage(a.image,0,0)
+    blend.globalCompositeOperation = 'lighter'
+    blend.globalAlpha = f
+    blend.drawImage(b.image,0,0)
+    return blend.canvas
   }
 
   function shadow(x, y, width, opacity) {
@@ -63,16 +103,21 @@ export function scene(flock, canvas, idle, reduced) {
     ctx.rotate(tilt)
     ctx.scale(w / 1300,w / 1300)
     ctx.translate(-698,-1067)
-    if (!stride || blur) {
-      ctx.drawImage(soft[blur-1] || wool,0,0,1396,1127)
+    const sprite = blur > 0 && soft.length ? defocused(blur) : wool
+    const margin = sprite === wool ? 0 : pad
+    const sx = wool.width / 1396, sy = wool.height / 1127
+    const px = margin / sx, py = margin / sy
+    // Ease out the leg motion as the strokes soften into the fleece.
+    const swing = stride * (1 - smooth(clamp(blur/5)))
+    if (!swing) {
+      ctx.drawImage(sprite,-px,-py,1396+2*px,1127+2*py)
     } else {
-      const sx = wool.width / 1396, sy = wool.height / 1127
-      ctx.drawImage(wool,0,0,wool.width,915*sy,0,0,1396,915)
+      ctx.drawImage(sprite,0,0,sprite.width,margin+915*sy,-px,-py,1396+2*px,py+915)
       for (const [leg,sign] of [[387,1],[566,-1],[886,-1],[1036,1]]) {
         ctx.save()
         ctx.translate(leg,911)
-        ctx.rotate(sign * stride * .21)
-        ctx.drawImage(wool,(leg-66)*sx,911*sy,132*sx,216*sy,-66,0,132,216)
+        ctx.rotate(sign * swing * .21)
+        ctx.drawImage(sprite,margin+(leg-66)*sx,margin+911*sy,132*sx,216*sy+margin,-66,0,132,216+py)
         ctx.restore()
       }
     }
@@ -130,7 +175,8 @@ export function scene(flock, canvas, idle, reduced) {
       const x = mix(x0,width + w * .6,depth)
       const y = mix(y0,height + w * .27,depth)
       shadow(x,y,w,.42)
-      sheep(x,y,w,stride,0,still ? 0 : Math.floor(depth * 3.99))
+      const focus = smooth(clamp((depth-.15)/.76))
+      sheep(x,y,w,stride,0,still ? 0 : 20*focus)
       return
     }
     const target = place(s)
@@ -142,7 +188,8 @@ export function scene(flock, canvas, idle, reduced) {
     const y = mix(y0,target.y,t) + target.w * 1.02 * push
     if (t < 1) shadow(x,y,w,.32)
     const tilt = still ? 0 : jitter(s.id + 5) * .072 * t
-    const blur = still ? 0 : away > .6 ? 3 : away > .27 ? 2 : s.rank < cols*.6 && t > .9 ? 1 : 0
+    const front = smooth(clamp(1-s.rank/cols)) * t
+    const blur = still ? 0 : 5*front + 15*smooth(clamp(away/.66))
     sheep(x,y,w,stride * (away ? 1 : 1-t),tilt,blur)
   }
 
